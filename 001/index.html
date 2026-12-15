@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>包剪揼手勢遊戲 MVP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky:#bfe9ff; --sky2:#e8f8ff; --ink:#26355e; --ink-soft:#52638f;
+    --card:#ffffff; --line:#26355e;
+    --coral:#ff6b6b; --sun:#ffc93c; --teal:#1fc8b4; --grape:#7c6cf0; --pink:#ff9ecb;
+    --stage-a:#a5e3ff; --stage-b:#d8f6ff; --panel:#ffffff;
+    --shadow:0 6px 0 rgba(38,53,94,.9);
+    --btn-shadow:0 5px 0 rgba(38,53,94,.9);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --sky:#16224d; --sky2:#1d2c5e; --ink:#f2f6ff; --ink-soft:#b9c6ee;
+      --card:#24336b; --line:#0d1738;
+      --stage-a:#2a3f82; --stage-b:#1d2c5e; --panel:#2b3d7d;
+      --shadow:0 6px 0 rgba(5,10,30,.9);
+      --btn-shadow:0 5px 0 rgba(5,10,30,.9);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255,255,255,.55) 0 34px, transparent 35px),
+      radial-gradient(circle at 88% 16%, rgba(255,255,255,.45) 0 24px, transparent 25px),
+      radial-gradient(circle at 78% 88%, rgba(255,255,255,.35) 0 40px, transparent 41px),
+      linear-gradient(180deg,var(--sky) 0%,var(--sky2) 70%);
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:18px 16px 40px}
+  button{font-family:inherit;cursor:pointer;min-height:44px}
+  button:focus-visible{outline:3px solid var(--grape);outline-offset:2px}
+
+  /* ---------- heading ---------- */
+  .hero{text-align:center;margin:6px 0 14px}
+  .hero h1{
+    margin:0;font-weight:900;letter-spacing:.02em;
+    font-size:clamp(34px,8vw,56px);line-height:1.1;
+  }
+  .hero h1 .c1{color:var(--coral)} .hero h1 .c2{color:#f2a007} .hero h1 .c3{color:#0da58f}
+  .hero p{margin:8px auto 0;max-width:560px;color:var(--ink-soft);font-weight:700;font-size:clamp(14px,3.6vw,17px);line-height:1.55}
+
+  /* ---------- mode switch ---------- */
+  .modes{display:flex;gap:10px;justify-content:center;margin:16px auto 6px;flex-wrap:wrap}
+  .mode-btn{
+    border:3px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);
+    font-size:16px;font-weight:900;padding:10px 20px;box-shadow:var(--btn-shadow);
+    display:inline-flex;align-items:center;gap:8px;transition:transform .08s, box-shadow .08s;
+  }
+  .mode-btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(38,53,94,.9)}
+  .mode-btn[aria-pressed="true"]{background:var(--sun)}
+  .mode-btn svg{width:20px;height:20px;flex:none}
+  .privacy{text-align:center;color:var(--ink-soft);font-size:13px;font-weight:700;margin:8px auto 0;max-width:560px;line-height:1.5}
+  .status{
+    display:flex;justify-content:center;margin:10px auto 0;
+  }
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;background:var(--card);
+    border:3px solid var(--line);border-radius:999px;padding:6px 16px;
+    font-weight:900;font-size:14px;box-shadow:0 3px 0 rgba(38,53,94,.9);
+  }
+  .dot{width:12px;height:12px;border-radius:50%;background:#c3cbdf;border:2px solid var(--line);flex:none}
+  .dot.on{background:var(--teal)} .dot.warn{background:var(--sun)} .dot.err{background:var(--coral)}
+
+  /* camera help (shown when permission / camera start fails) */
+  .cam-help{
+    margin:14px auto 0;max-width:640px;background:var(--card);border:3px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:16px 20px;text-align:left;
+  }
+  .cam-help[hidden]{display:none}
+  .cam-help h2{margin:0 0 6px;font-size:19px;font-weight:900;color:var(--coral)}
+  .cam-help p{margin:0;font-weight:700;font-size:14.5px;line-height:1.65;color:var(--ink)}
+  .cam-help ol{margin:10px 0 0;padding-left:22px;font-weight:700;font-size:14px;
+    line-height:1.75;color:var(--ink-soft)}
+  .cam-help-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .cam-help-actions .chip-btn{background:var(--sun)}
+
+  /* ---------- scoreboard ---------- */
+  .score{
+    margin:16px auto 0;background:var(--card);border:3px solid var(--line);border-radius:22px;
+    box-shadow:var(--shadow);padding:12px 16px;
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
+  }
+  .score .who{font-weight:900;font-size:15px}
+  .score .who small{display:block;color:var(--ink-soft);font-weight:700;font-size:12px;margin-top:1px}
+  .score .right{text-align:right}
+  .stars{display:flex;gap:5px;margin-top:5px}
+  .score .right .stars{justify-content:flex-end}
+  .star{width:22px;height:22px;color:#d5dcee}
+  .star.got{color:var(--sun);filter:drop-shadow(0 1px 0 rgba(38,53,94,.6))}
+  .score .mid{text-align:center}
+  .score .mid .round{font-family:"Baloo 2","Noto Sans TC",sans-serif;font-weight:800;font-size:15px;color:var(--ink-soft)}
+  .score .mid .nums{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:34px;line-height:1}
+  .score .mid .goal{font-size:12px;font-weight:900;color:var(--ink-soft)}
+
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;margin-top:16px;border:3px solid var(--line);border-radius:28px;
+    background:
+      radial-gradient(circle, rgba(255,255,255,.5) 0 5px, transparent 6px) 0 0/46px 46px,
+      linear-gradient(180deg,var(--stage-a),var(--stage-b));
+    box-shadow:var(--shadow);overflow:hidden;
+    display:grid;grid-template-columns:1fr 1fr;
+  }
+  .side{position:relative;padding:14px 10px 10px;min-height:340px;display:flex;flex-direction:column}
+  .side + .side{border-left:3px dashed rgba(38,53,94,.35)}
+  .name-tag{
+    align-self:center;background:var(--card);border:3px solid var(--line);border-radius:999px;
+    font-weight:900;font-size:15px;padding:3px 18px;box-shadow:0 3px 0 rgba(38,53,94,.9);z-index:3;
+  }
+  .name-tag.you{background:var(--teal);color:#07332c}
+  .name-tag.bot{background:var(--pink);color:#57163a}
+  .hand-box{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center}
+  canvas.hand{width:min(100%,300px);aspect-ratio:4/4.4;display:block}
+  #robotHand{width:min(88%,260px)}
+  .robot-wrap{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+  .robot-svg{width:min(72%,210px);display:block;margin-bottom:-38px;z-index:1}
+  #robotHand{z-index:2}
+  .vs{
+    position:absolute;left:50%;top:52%;transform:translate(-50%,-50%) rotate(-6deg);z-index:5;
+    font-family:"Baloo 2",sans-serif;font-weight:800;font-size:26px;color:#fff;
+    background:var(--coral);border:3px solid var(--line);border-radius:50%;
+    width:62px;height:62px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 0 rgba(38,53,94,.9);
+  }
+  .beat{
+    position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;font-weight:900;font-size:clamp(54px,14vw,104px);color:#fff;letter-spacing:.04em;
+    -webkit-text-stroke:3px var(--line);text-shadow:0 6px 0 rgba(38,53,94,.85);
+    opacity:0;
+  }
+  .beat.count{font-family:"Baloo 2","Noto Sans TC",sans-serif;font-size:clamp(110px,26vw,180px);color:var(--sun)}
+  .beat.pop{animation:pop .5s ease-out}
+  @keyframes pop{0%{opacity:0;transform:scale(.4) rotate(-8deg)}35%{opacity:1;transform:scale(1.15) rotate(2deg)}100%{opacity:1;transform:scale(1)}}
+  .gesture-label{
+    align-self:center;z-index:3;font-weight:900;font-size:17px;min-height:26px;
+    background:rgba(255,255,255,.85);color:#26355e;border-radius:999px;padding:2px 16px;
+    border:2px solid rgba(38,53,94,.25);
+  }
+  .gesture-label:empty{visibility:hidden}
+  #videoPreview{
+    position:absolute;right:10px;bottom:44px;width:92px;border-radius:14px;z-index:4;
+    border:3px solid var(--line);transform:scaleX(-1);display:none;background:#000;
+  }
+  .confetti{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
+  .confetti i{position:absolute;top:-24px;display:block;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(560px) rotate(560deg);opacity:.9}}
+
+  /* robot moods */
+  .robot-svg .eye{transition:transform .15s;transform-origin:center;transform-box:fill-box}
+  .robot-svg.blink .eye{transform:scaleY(.12)}
+  .robot-svg .mouth-happy,.robot-svg .mouth-sad,.robot-svg .mouth-wow{display:none}
+  .robot-svg[data-mood="happy"] .mouth-happy{display:block}
+  .robot-svg[data-mood="sad"] .mouth-sad{display:block}
+  .robot-svg[data-mood="wow"] .mouth-wow{display:block}
+  .robot-svg[data-mood="sad"] .brow-l{transform:rotate(18deg)}
+  .robot-svg[data-mood="sad"] .brow-r{transform:rotate(-18deg)}
+  .brow-l,.brow-r{transition:transform .2s;transform-origin:center;transform-box:fill-box}
+
+  /* ---------- result ---------- */
+  .result{
+    margin-top:16px;text-align:center;font-weight:900;
+    font-size:clamp(22px,6vw,32px);min-height:44px;line-height:1.3;
+  }
+  .result small{display:block;font-size:15px;color:var(--ink-soft);font-weight:700;margin-top:2px}
+  .result.win{color:#0da58f}.result.lose{color:var(--coral)}.result.draw{color:#f2a007}
+
+  /* ---------- controls ---------- */
+  .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
+  .pick button{
+    border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);
+    box-shadow:var(--btn-shadow);padding:8px 4px 10px;font-weight:900;font-size:19px;
+    display:flex;flex-direction:column;align-items:center;gap:0;
+    transition:transform .08s, box-shadow .08s, background .15s;
+  }
+  .pick button canvas{width:74px;height:82px;display:block;pointer-events:none}
+  .pick button small{font-size:12px;color:var(--ink-soft);font-weight:700}
+  .pick button:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(38,53,94,.9)}
+  .pick button[aria-pressed="true"]{background:var(--sun)}
+  .pick button.detected{background:var(--sun);transform:translateY(-3px);
+    box-shadow:0 8px 0 rgba(38,53,94,.9)}
+  .pick button:disabled{opacity:.45;cursor:not-allowed}
+  .big-btn{
+    display:block;width:100%;margin-top:16px;border:3px solid var(--line);border-radius:999px;
+    background:var(--coral);color:#fff;font-weight:900;font-size:clamp(22px,6vw,28px);
+    padding:14px 20px;box-shadow:0 7px 0 rgba(38,53,94,.95);letter-spacing:.06em;
+    transition:transform .08s, box-shadow .08s;
+  }
+  .big-btn:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 rgba(38,53,94,.95)}
+  .big-btn:disabled{opacity:.55;cursor:not-allowed}
+  .sub-controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .chip-btn{
+    border:3px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);
+    font-weight:900;font-size:14px;padding:8px 18px;box-shadow:0 4px 0 rgba(38,53,94,.9);
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  .chip-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(38,53,94,.9)}
+  .chip-btn[aria-pressed="true"]{background:var(--sun)}
+  .chip-btn svg{width:17px;height:17px}
+  .chip-btn[hidden]{display:none}
+
+  /* finger meter (MVP test aid) */
+  .fingers{
+    margin-top:16px;background:var(--card);border:3px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);padding:12px 16px;display:none;
+  }
+  .fingers.show{display:block}
+  .fingers h2{margin:0 0 8px;font-size:15px;font-weight:900}
+  .finger-row{display:flex;gap:8px;flex-wrap:wrap}
+  .finger{
+    flex:1;min-width:56px;text-align:center;border:2px solid var(--line);border-radius:14px;
+    padding:6px 2px;font-weight:900;font-size:13px;background:var(--sky2);color:var(--ink-soft);
+  }
+  .finger.up{background:var(--teal);color:#07332c}
+  .fingers p{margin:8px 0 0;font-size:13px;color:var(--ink-soft);font-weight:700;line-height:1.55}
+
+  /* ---------- how to play ---------- */
+  .how{margin-top:26px}
+  .how h2{font-size:22px;font-weight:900;margin:0 0 12px;text-align:center}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .rule{
+    background:var(--card);border:3px solid var(--line);border-radius:22px;box-shadow:var(--shadow);
+    padding:14px 12px;text-align:center;
+  }
+  .rule canvas{width:84px;height:92px;display:block;margin:0 auto}
+  .rule h3{margin:4px 0 4px;font-size:20px;font-weight:900}
+  .rule p{margin:0;font-size:13.5px;color:var(--ink-soft);font-weight:700;line-height:1.6}
+  .rule .beats{display:inline-block;margin-top:8px;background:var(--sun);color:#5c4300;border:2px solid var(--line);
+    border-radius:999px;padding:2px 12px;font-weight:900;font-size:13px}
+  .tips{margin:16px auto 0;max-width:640px;color:var(--ink-soft);font-weight:700;font-size:14px;line-height:1.8;padding-left:22px}
+  .history{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+  .history:empty{display:none}
+  .history span{
+    background:var(--card);border:2px solid var(--line);border-radius:999px;
+    padding:3px 14px;font-weight:900;font-size:13px;
+  }
+  footer{text-align:center;color:var(--ink-soft);font-size:13px;font-weight:700;margin-top:30px;line-height:1.7}
+
+  @media (max-width:560px){
+    .side{min-height:288px;padding:12px 4px 8px}
+    .vs{width:50px;height:50px;font-size:20px}
+    .robot-svg{margin-bottom:-28px}
+    .rules{grid-template-columns:1fr 1fr 1fr;gap:8px}
+    .rule{padding:10px 6px}
+    .rule canvas{width:62px;height:68px}
+    .rule p{font-size:12px}
+    .pick button canvas{width:60px;height:66px}
+    .score{padding:10px 12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .beat.pop{animation:none;opacity:1}
+    .confetti i{animation:none;display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1><span class="c1">包</span><span class="c2">剪</span><span class="c3">揼</span>大對決！</h1>
+    <p>開鏡頭做出包、剪或者揼，螢幕上面嘅卡通手會即刻變成對應嘅手勢圖，同小機械人波波猜包剪揼。倒數「3、2、1」一齊搖拳頭，聽到「出拳」就定住手勢！手勢唔使做到十足標準，近似就得。三局兩勝，邊個先攞到兩粒星星就贏！</p>
+  </header>
+
+  <div class="modes" role="group" aria-label="玩法選擇">
+    <button class="mode-btn" id="modeCamera" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      開鏡頭玩
+    </button>
+    <button class="mode-btn" id="modeButton" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11.5V5a1.5 1.5 0 0 1 3 0v5m0-6.5v-1a1.5 1.5 0 0 1 3 0V10m0-5.5a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1c-2.8 0-4.7-1.2-6.2-3.6L3.4 13c-.5-.9-.2-2 .7-2.4.8-.4 1.8 0 2.3.9L8 14V6.5a1.5 1.5 0 0 1 1-1"/></svg>
+      用㩒掣玩
+    </button>
+  </div>
+  <p class="privacy" id="privacyNote" hidden>放心：鏡頭影像只會喺你部裝置入面即時處理，唔會儲存，亦唔會上傳去任何地方。畫面只會顯示預先定好嘅卡通手勢圖，唔會顯示你個樣。</p>
+  <div class="status"><span class="status-pill"><span class="dot" id="statusDot"></span><span id="statusText">㩒掣模式：揀一個手勢，再㩒開始倒數</span></span></div>
+
+  <section class="cam-help" id="camHelp" hidden aria-live="polite">
+    <h2 id="camHelpTitle">開唔到鏡頭</h2>
+    <p id="camHelpWhy"></p>
+    <ol id="camHelpSteps"></ol>
+    <div class="cam-help-actions">
+      <button class="chip-btn" id="retryCamBtn" type="button"><span>再試開鏡頭</span></button>
+      <button class="chip-btn" id="fallbackBtn" type="button"><span>改用㩒掣玩</span></button>
+    </div>
+  </section>
+
+  <section class="score" aria-label="比分">
+    <div class="who">你<small>小小挑戰者</small>
+      <div class="stars" id="starsYou"></div>
+    </div>
+    <div class="mid">
+      <div class="round" id="roundLabel">第 1 局</div>
+      <div class="nums"><span id="scoreYou">0</span> : <span id="scoreBot">0</span></div>
+      <div class="goal">先攞 2 粒星星贏</div>
+    </div>
+    <div class="who right">波波<small>小機械人</small>
+      <div class="stars" id="starsBot"></div>
+    </div>
+  </section>
+
+  <section class="stage" id="stage" aria-label="比賽場地">
+    <div class="side">
+      <span class="name-tag you">你</span>
+      <div class="hand-box">
+        <canvas class="hand" id="playerHand" aria-label="你嘅卡通手"></canvas>
+        <video id="videoPreview" autoplay playsinline muted aria-hidden="true"></video>
+      </div>
+      <span class="gesture-label" id="playerLabel"></span>
+    </div>
+    <div class="side">
+      <span class="name-tag bot">波波</span>
+      <div class="robot-wrap">
+        <svg class="robot-svg" id="robotSvg" data-mood="happy" viewBox="0 0 200 170" aria-label="小機械人波波" role="img">
+          <line x1="100" y1="34" x2="100" y2="14" stroke="#26355e" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="100" cy="11" r="9" fill="#ffc93c" stroke="#26355e" stroke-width="4"/>
+          <rect x="14" y="74" width="18" height="38" rx="9" fill="#ff9ecb" stroke="#26355e" stroke-width="4"/>
+          <rect x="168" y="74" width="18" height="38" rx="9" fill="#ff9ecb" stroke="#26355e" stroke-width="4"/>
+          <rect x="30" y="34" width="140" height="118" rx="34" fill="#eaf6ff" stroke="#26355e" stroke-width="5"/>
+          <rect x="46" y="50" width="108" height="86" rx="26" fill="#26355e"/>
+          <rect class="brow-l" x="62" y="66" width="24" height="6" rx="3" fill="#8fd8ff"/>
+          <rect class="brow-r" x="114" y="66" width="24" height="6" rx="3" fill="#8fd8ff"/>
+          <circle class="eye" cx="74" cy="88" r="9" fill="#8fd8ff"/>
+          <circle class="eye" cx="126" cy="88" r="9" fill="#8fd8ff"/>
+          <circle cx="77" cy="85" r="3" fill="#ffffff"/>
+          <circle cx="129" cy="85" r="3" fill="#ffffff"/>
+          <ellipse cx="60" cy="106" rx="9" ry="6" fill="#ff9ecb" opacity=".85"/>
+          <ellipse cx="140" cy="106" rx="9" ry="6" fill="#ff9ecb" opacity=".85"/>
+          <path class="mouth-happy" d="M84 106 Q100 122 116 106" fill="none" stroke="#8fd8ff" stroke-width="6" stroke-linecap="round"/>
+          <path class="mouth-sad" d="M84 118 Q100 104 116 118" fill="none" stroke="#8fd8ff" stroke-width="6" stroke-linecap="round"/>
+          <circle class="mouth-wow" cx="100" cy="112" r="8" fill="none" stroke="#8fd8ff" stroke-width="6"/>
+        </svg>
+        <canvas class="hand" id="robotHand" aria-label="波波嘅卡通手"></canvas>
+      </div>
+      <span class="gesture-label" id="botLabel"></span>
+    </div>
+    <div class="vs" aria-hidden="true">VS</div>
+    <div class="beat" id="beat" aria-hidden="true"></div>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+  </section>
+
+  <div class="result" id="result" aria-live="polite">準備好未？<small>揀好手勢就㩒下面粒大掣開始！</small></div>
+
+  <div class="pick" id="pickRow" role="group" aria-label="揀手勢">
+    <button type="button" data-gesture="bao" aria-pressed="false"><canvas data-mini="bao"></canvas>包<small>五指張開</small></button>
+    <button type="button" data-gesture="jian" aria-pressed="false"><canvas data-mini="jian"></canvas>剪<small>食指中指成 V</small></button>
+    <button type="button" data-gesture="beng" aria-pressed="false"><canvas data-mini="beng"></canvas>揼<small>五指收起</small></button>
+  </div>
+
+  <button class="big-btn" id="startBtn">開始對決（3・2・1 出拳）</button>
+
+  <div class="sub-controls">
+    <button class="chip-btn" id="soundBtn" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <span>音效開</span>
+    </button>
+    <button class="chip-btn" id="previewBtn" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>顯示鏡頭畫面</span>
+    </button>
+    <button class="chip-btn" id="stopCamBtn" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      <span>關閉鏡頭</span>
+    </button>
+    <button class="chip-btn" id="resetBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      <span>重新開始</span>
+    </button>
+  </div>
+
+  <section class="fingers" id="fingerPanel" aria-label="手指偵測狀態">
+    <h2>手指偵測（測試用）</h2>
+    <div class="finger-row">
+      <span class="finger" data-finger="thumb">拇指</span>
+      <span class="finger" data-finger="index">食指</span>
+      <span class="finger" data-finger="middle">中指</span>
+      <span class="finger" data-finger="ring">無名指</span>
+      <span class="finger" data-finger="pinky">尾指</span>
+    </div>
+    <p id="detectNote">將隻手放喺鏡頭前面，手指伸直嗰陣上面嘅格仔會變綠色。系統會揀最接近嘅一個手勢，卡通手即刻變成嗰張手勢圖，唔使做到十足標準。包＝五指張開，剪＝食指同中指伸直成 V，揼＝五指收起。</p>
+  </section>
+
+  <section class="how">
+    <h2>點樣玩？</h2>
+    <div class="rules">
+      <div class="rule">
+        <canvas data-mini="bao"></canvas>
+        <h3>包</h3>
+        <p>五隻手指全部張開，好似一張大紙咁。</p>
+        <span class="beats">包 贏 揼</span>
+      </div>
+      <div class="rule">
+        <canvas data-mini="jian"></canvas>
+        <h3>剪</h3>
+        <p>食指同中指伸直成 V 字，其他手指收起。</p>
+        <span class="beats">剪 贏 包</span>
+      </div>
+      <div class="rule">
+        <canvas data-mini="beng"></canvas>
+        <h3>揼</h3>
+        <p>五隻手指全部收起，握成一個拳頭。</p>
+        <span class="beats">揼 贏 剪</span>
+      </div>
+    </div>
+    <ul class="tips">
+      <li>開鏡頭玩嗰陣，將隻手放喺鏡頭前面大約一個手臂距離，成隻手要入晒畫面，唔好太近亦唔好太遠。手勢近似就得，卡通手會自動變成最接近嗰張手勢圖。</li>
+      <li>跟住倒數一齊搖拳頭：「3、2、1、出拳！」聽到「出拳」即刻做出手勢定住唔好郁，電腦會喺嗰一刻睇清楚你出咩。</li>
+      <li>波波嘅選擇喺開估之前已經決定好，唔會偷睇你出咩先至出㗎，公平公正！</li>
+      <li>如果開唔到鏡頭（例如喺 WhatsApp 入面開連結），可以改用㩒掣模式照樣玩，或者用 Safari／Chrome 開呢頁再試。</li>
+    </ul>
+    <div class="history" id="history" aria-label="對局紀錄"></div>
+  </section>
+
+  <footer>包剪揼手勢遊戲 MVP · OurFunMedia 互動遊戲示範<br>手勢辨識喺你部裝置本機完成，影像唔會儲存或上傳。</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= gestures ================= */
+  var NAMES = { bao:"包", jian:"剪", beng:"揼" };
+  var BEATS = { bao:"beng", beng:"jian", jian:"bao" }; // 包贏揼、揼贏剪、剪贏包
+  var KEYS = ["bao","jian","beng"];
+  /* The three fixed gesture images: pose + cuff colour + halo + tilt.
+     The player's on-screen hand is always one of these three pictures;
+     it never bends with the raw landmarks. */
+  var GESTURE_ART = {
+    bao:  { cuff:"#1fc8b4", halo:"rgba(31,200,180,.28)",  rot:0 },
+    jian: { cuff:"#ffc93c", halo:"rgba(255,201,60,.38)",  rot:-0.03 },
+    beng: { cuff:"#ff6b6b", halo:"rgba(255,107,107,.30)", rot:0.02 }
+  };
+
+  /* ================= redrawn gesture artwork =================
+     One fixed Q-version picture per gesture, hand-authored shapes in a
+     200x220 box: 包 = open palm, five plump fingers spread;
+     剪 = index+middle in a clear V, other fingers folded in front;
+     揼 = a chunky fist with knuckle bumps and thumb across the front.
+     The player's hand is always one of these three pictures. */
+  function capsule(x,y,angle,len,w){ return {kind:"capsule",x:x,y:y,angle:angle,len:len,w:w}; }
+  function blob(cx,cy,rx,ry,rot){ return {kind:"blob",cx:cx,cy:cy,rx:rx,ry:ry,rot:rot||0}; }
+  function rrect(x,y,w,h,r){ return {kind:"rrect",x:x,y:y,w:w,h:h,r:r}; }
+
+  var HAND_ART = {
+    bao: {
+      back: [
+        capsule(58,160,-44,60,34),          // thumb, out to the side
+        capsule(56,114,-10,80,31),          // index
+        capsule(86,110, -3,88,32),          // middle
+        capsule(114,112, 4,80,31),          // ring
+        capsule(140,118,12,60,28),          // pinky
+        blob(100,142,58,56)                 // palm
+      ],
+      front: [],
+      nails: [[44,42,-10],[82,30,-3],[119,40,4],[151,66,12],[24,124,-44]],
+      lines: [ [[52,144],[62,154],[74,158]] ],
+      frontLines: [],
+      face: {x:100, y:154, small:false}
+    },
+    jian: {
+      back: [
+        capsule(80,120,-16,94,32),          // index, up-left
+        capsule(110,120,15,96,32),          // middle, up-right: a clear V
+        blob(100,150,55,52)                 // palm
+      ],
+      front: [
+        blob(124,136,23,19,-18),            // folded ring finger
+        blob(145,148,18,16,-18),            // folded pinky
+        capsule(56,166,76,54,27)            // thumb holding them down
+      ],
+      nails: [[56,38,-16],[133,35,15]],
+      lines: [],
+      frontLines: [ [[112,122],[116,138],[114,152]], [[134,120],[138,136],[136,150]] ],
+      face: {x:66, y:140, small:true}
+    },
+    beng: {
+      back: [
+        blob(56,84,23,25),                  // knuckle bumps
+        blob(86,76,24,27),
+        blob(115,76,24,27),
+        blob(142,84,21,23),
+        rrect(36,80,128,118,40)             // fist body
+      ],
+      front: [
+        capsule(50,156,78,78,35)            // thumb across the front
+      ],
+      nails: [],
+      lines: [
+        [[71,88],[70,108],[72,126]],        // folded-finger separations
+        [[100,82],[100,106],[101,124]],
+        [[129,88],[130,108],[128,126]],
+        [[46,130],[100,121],[154,130]]      // finger fold line
+      ],
+      frontLines: [],
+      face: {x:104, y:177, small:true}
+    }
+  };
+
+  function rrPath(ctx,x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y);   ctx.arcTo(x+w,y,x+w,y+r,r);
+    ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+    ctx.lineTo(x+r,y+h);   ctx.arcTo(x,y+h,x,y+h-r,r);
+    ctx.lineTo(x,y+r);     ctx.arcTo(x,y,x+r,y,r);
+    ctx.closePath();
+  }
+  function shapePath(ctx,s){
+    ctx.beginPath();
+    if(s.kind==="capsule"){
+      ctx.save();
+      ctx.translate(s.x,s.y);
+      ctx.rotate(s.angle*Math.PI/180);
+      rrPath(ctx,-s.w/2,-s.len,s.w,s.len,s.w/2);
+      ctx.restore();
+    }else if(s.kind==="blob"){
+      ctx.ellipse(s.cx,s.cy,s.rx,s.ry,s.rot*Math.PI/180,0,Math.PI*2);
+    }else{
+      rrPath(ctx,s.x,s.y,s.w,s.h,s.r);
+    }
+  }
+  /* Draw a set of shapes as one union silhouette: an ink pass first, then
+     a fill pass that covers every interior stroke, leaving a clean outline
+     around the whole hand and no stray lines where parts overlap. */
+  function drawUnion(ctx, shapes, fill, ink, lineWidth){
+    if(!shapes.length) return;
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = lineWidth;
+    shapes.forEach(function(s){ shapePath(ctx,s); ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = fill;
+    shapes.forEach(function(s){ shapePath(ctx,s); ctx.fill(); });
+  }
+  function drawCurves(ctx, curves, ink, alpha){
+    ctx.strokeStyle = ink; ctx.globalAlpha = alpha || 0.42;
+    ctx.lineWidth = 4; ctx.lineCap = "round";
+    curves.forEach(function(c){
+      ctx.beginPath();
+      ctx.moveTo(c[0][0],c[0][1]);
+      ctx.quadraticCurveTo(c[1][0],c[1][1],c[2][0],c[2][1]);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGesture(ctx, w, h, gesture, opt){
+    opt = opt || {};
+    var art = HAND_ART[gesture] || HAND_ART.bao;
+    var glove = opt.glove || "#ffffff";
+    var shade = opt.shade || "#ffeef4";
+    var cuff  = opt.cuff  || "#1fc8b4";
+    var ink   = "#26355e";
+    ctx.save();
+    ctx.translate(w/2 + (opt.dx||0), h/2 + (opt.dy||0));
+    ctx.rotate(opt.rot || 0);
+    var s = Math.min(w/200, h/220) * 0.99 * (opt.scale || 1);
+    ctx.scale(opt.mirror ? -s : s, s);
+    ctx.translate(-100,-110);
+
+    if(opt.guide){
+      ctx.fillStyle = "rgba(255,255,255,.38)";
+      ctx.strokeStyle = "rgba(38,53,94,.55)";
+      ctx.lineWidth = 4; ctx.setLineDash([9,8]); ctx.lineJoin = "round";
+      art.back.forEach(function(sh){ shapePath(ctx,sh); ctx.fill(); ctx.stroke(); });
+      ctx.restore();
+      return;
+    }
+
+    drawUnion(ctx, art.back, glove, ink, 7);
+    drawCurves(ctx, art.lines, ink);
+    drawUnion(ctx, art.front, shade, ink, 5.5);
+    drawCurves(ctx, art.frontLines, ink, 0.55);
+
+    /* pink nails near the fingertips */
+    ctx.fillStyle = "rgba(255,158,203,.75)";
+    art.nails.forEach(function(n){
+      ctx.save();
+      ctx.translate(n[0],n[1]);
+      ctx.rotate(n[2]*Math.PI/180);
+      ctx.beginPath(); ctx.ellipse(0,0,6.5,8.5,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    });
+
+    /* cute face */
+    if(opt.face !== false){
+      var f = art.face, gap = f.small ? 13 : 17, er = f.small ? 3.6 : 4.4;
+      ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.arc(f.x-gap,f.y,er,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(f.x+gap,f.y,er,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = 3.6; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(f.x, f.y+2, f.small ? 8 : 11, Math.PI*0.15, Math.PI*0.85);
+      ctx.stroke();
+      if(!f.small){
+        ctx.fillStyle = "rgba(255,158,203,.8)";
+        ctx.beginPath(); ctx.ellipse(f.x-gap*1.9,f.y+7,8,5,0,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(f.x+gap*1.9,f.y+7,8,5,0,0,Math.PI*2); ctx.fill();
+      }
+    }
+
+    /* wristband cuff */
+    ctx.beginPath();
+    rrPath(ctx, 52, 190, 96, 28, 14);
+    ctx.fillStyle = cuff; ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 5.5; ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    [76,100,124].forEach(function(x){
+      ctx.beginPath(); ctx.moveTo(x,195); ctx.lineTo(x,213); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+
+  /* ================= DOM ================= */
+  function $(id){ return document.getElementById(id); }
+  var playerCanvas=$("playerHand"), robotCanvas=$("robotHand");
+  var statusDot=$("statusDot"), statusText=$("statusText");
+  var resultEl=$("result"), beatEl=$("beat"), startBtn=$("startBtn");
+  var playerLabel=$("playerLabel"), botLabel=$("botLabel");
+  var robotSvg=$("robotSvg");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function fitCanvas(c){
+    var r = c.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio||1, 2);
+    var w = Math.max(10, Math.round(r.width*dpr)), h = Math.max(10, Math.round(r.height*dpr));
+    if(c.width!==w || c.height!==h){ c.width=w; c.height=h; }
+    return {w:w,h:h};
+  }
+  /* mini hands in buttons / rule cards */
+  document.querySelectorAll("canvas[data-mini]").forEach(function(c){
+    var g = c.getAttribute("data-mini");
+    function paint(){
+      var s = fitCanvas(c);
+      var ctx = c.getContext("2d");
+      ctx.clearRect(0,0,s.w,s.h);
+      drawGesture(ctx, s.w, s.h, g, {cuff: GESTURE_ART[g].cuff});
+    }
+    paint();
+    window.addEventListener("resize", paint);
+  });
+
+  /* stars */
+  var STAR = '<svg class="star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+  $("starsYou").innerHTML = STAR+STAR;
+  $("starsBot").innerHTML = STAR+STAR;
+  function paintStars(id, n){
+    var kids = $(id).children;
+    for(var i=0;i<kids.length;i++) kids[i].classList.toggle("got", i<n);
+  }
+
+  /* ================= sound ================= */
+  var audioCtx=null, soundOn=true;
+  function tone(freq, t0, dur, type, vol){
+    if(!soundOn) return;
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==="suspended") audioCtx.resume();
+      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type=type||"sine"; o.frequency.value=freq;
+      var start=audioCtx.currentTime+t0;
+      g.gain.setValueAtTime(0.0001,start);
+      g.gain.exponentialRampToValueAtTime(vol||0.16,start+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(start); o.stop(start+dur+0.05);
+    }catch(e){/* no audio, no problem */}
+  }
+  function sndBeat(freq,last){ tone(freq||587, 0, last?0.34:0.18, "triangle", 0.18); if(last) tone(1175,0.02,0.3,"triangle",0.12); }
+  function sndWin(){ [523,659,784,1047].forEach(function(f,i){ tone(f,i*0.11,0.24,"triangle",0.18); }); }
+  function sndLose(){ [392,330,262].forEach(function(f,i){ tone(f,i*0.14,0.26,"sine",0.16); }); }
+  function sndDraw(){ tone(440,0,0.16,"sine",0.15); tone(440,0.18,0.2,"sine",0.15); }
+  function sndPick(){ tone(740,0,0.1,"triangle",0.12); }
+
+  /* ================= game state ================= */
+  var mode = "button";            // "button" | "camera"
+  var phase = "idle";             // idle | countdown | throw | reveal | over
+  var selected = null;            // button-mode choice
+  var scoreYou=0, scoreBot=0, round=1;
+  var playerGesture=null, cpuGesture=null;
+  var robotPose = "beng";         // what robot hand currently shows
+  var playerPose = "bao";         // button-mode preview pose
+  var livePts = null;             // smoothed camera landmarks (mirrored)
+  var liveGesture = null;         // nearest gesture this frame
+  var shownGesture = null;        // fixed image currently on screen
+  var candidateGesture = null, candidateFrames = 0;
+  var gestureChangedAt = 0;       // for the pop when the image switches
+  var liveFingers = null;
+  var handSeenAt = 0;
+  var samples = [];               // gestures sampled in the lock window
+  var sampling = false;
+  var countdownStart = 0, revealAt = 0;
+  function busy(){ return phase==="countdown" || phase==="throw"; }
+
+  function setStatus(text, kind){
+    statusText.textContent = text;
+    statusDot.className = "dot" + (kind ? " "+kind : "");
+  }
+  function setResult(main, sub, cls){
+    resultEl.className = "result" + (cls ? " "+cls : "");
+    resultEl.innerHTML = "";
+    resultEl.appendChild(document.createTextNode(main));
+    if(sub){
+      var s=document.createElement("small"); s.textContent=sub; resultEl.appendChild(s);
+    }
+  }
+  function paintScore(){
+    $("scoreYou").textContent=scoreYou;
+    $("scoreBot").textContent=scoreBot;
+    $("roundLabel").textContent="第 "+round+" 局";
+    paintStars("starsYou", scoreYou);
+    paintStars("starsBot", scoreBot);
+  }
+
+  /* ================= render loop ================= */
+  function halo(ctx,w,h,color,scale){
+    ctx.beginPath();
+    ctx.arc(w/2, h*0.47, w*0.42*(scale||1), 0, Math.PI*2);
+    ctx.fillStyle = color; ctx.fill();
+  }
+  function frame(now){
+    var t = now/1000;
+    /* fist pump synced to the 3-2-1 beats: rises between counts,
+       lands on each number */
+    var pumping = phase==="countdown" && !reduced;
+    var pump = pumping
+      ? Math.abs(Math.sin(Math.PI*(now-countdownStart)/650)) : 0;
+    var snap = 1;
+    if(phase==="reveal" && !reduced){
+      var k = Math.min(1,(now-revealAt)/260);
+      snap = 1 + Math.sin(k*Math.PI)*0.07;
+    }
+    /* player */
+    var ps = fitCanvas(playerCanvas), pctx = playerCanvas.getContext("2d");
+    pctx.clearRect(0,0,ps.w,ps.h);
+    var bobY = reduced ? 0 : Math.sin(t*2.2)*ps.h*0.008;
+    var pumpY = pump*ps.h*0.055;
+    if(phase==="countdown"){
+      /* both sides shake a fist through 3-2-1; the thrown gesture
+         only appears at 出拳 (camera feedback stays on the label
+         and the highlighted gesture button meanwhile) */
+      halo(pctx, ps.w, ps.h, "rgba(31,200,180,.22)");
+      drawGesture(pctx, ps.w, ps.h, "beng",
+        {cuff:"#1fc8b4", dy:bobY-pumpY,
+         rot: pumping ? Math.sin(Math.PI*(now-countdownStart)/650)*0.045 : 0});
+    }else if(mode==="camera" && phase!=="reveal" && phase!=="over"){
+      if(shownGesture && now-handSeenAt < 700){
+        var art = GESTURE_ART[shownGesture];
+        var pop = 1;
+        if(!reduced){
+          var pk = Math.min(1,(now-gestureChangedAt)/240);
+          pop = 1 + Math.sin(pk*Math.PI)*0.09;
+        }
+        halo(pctx, ps.w, ps.h, art.halo, pop);
+        drawGesture(pctx, ps.w, ps.h, shownGesture,
+          {cuff:art.cuff, dy:bobY, scale:snap*pop, rot:art.rot});
+      }else{
+        drawGesture(pctx, ps.w, ps.h, "bao", {guide:true, dy:bobY});
+        pctx.fillStyle = "rgba(38,53,94,.78)";
+        pctx.font = "900 " + Math.round(ps.w*0.062) + "px 'Noto Sans TC',sans-serif";
+        pctx.textAlign = "center";
+        pctx.fillText(!camReady ? "㩒「開鏡頭玩」開始"
+                    : phase==="throw" ? "出拳！伸隻手入嚟定住！"
+                    : "伸隻手入嚟，做出包／剪／揼！", ps.w/2, ps.h*0.5);
+      }
+    }else{
+      var show = (phase==="reveal"||phase==="over") && playerGesture ? playerGesture
+               : (selected || playerPose);
+      halo(pctx, ps.w, ps.h, GESTURE_ART[show].halo, snap);
+      drawGesture(pctx, ps.w, ps.h, show,
+        {cuff:GESTURE_ART[show].cuff, dy:bobY, scale:snap, rot:GESTURE_ART[show].rot});
+    }
+    /* robot */
+    var rs = fitCanvas(robotCanvas), rctx = robotCanvas.getContext("2d");
+    rctx.clearRect(0,0,rs.w,rs.h);
+    var rBob = reduced ? 0 : Math.sin(t*2.2+1.4)*rs.h*0.01;
+    var rShow = busy() ? "beng" : robotPose;
+    halo(rctx, rs.w, rs.h,
+      busy() ? "rgba(255,158,203,.25)" : GESTURE_ART[rShow].halo, snap);
+    drawGesture(rctx, rs.w, rs.h, rShow, {
+      glove:"#fff3e2", shade:"#ffe0c2", cuff:"#ff9ecb", mirror:true,
+      dy:rBob-pump*rs.h*0.06, scale:snap,
+      rot: pumping ? Math.sin(Math.PI*(now-countdownStart)/650)*-0.045 : 0
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* robot blinking */
+  setInterval(function(){
+    robotSvg.classList.add("blink");
+    setTimeout(function(){ robotSvg.classList.remove("blink"); }, 140);
+  }, 3400);
+
+  /* ================= gesture classification ================= */
+  function dist(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+  function angleAt(a,b,c){ /* angle abc in degrees */
+    var v1={x:a.x-b.x,y:a.y-b.y}, v2={x:c.x-b.x,y:c.y-b.y};
+    var d=(v1.x*v2.x+v1.y*v2.y)/((Math.hypot(v1.x,v1.y)||1)*(Math.hypot(v2.x,v2.y)||1));
+    return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI;
+  }
+  function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+  /* how extended a finger is, 0 = fully folded, 1 = fully straight */
+  function fingerScore(pts, mcp, pip, tip){
+    var straight = clamp01((angleAt(pts[mcp], pts[pip], pts[tip]) - 95) / 75);
+    var reach = clamp01((dist(pts[tip], pts[0]) / (dist(pts[pip], pts[0]) || 1) - 0.92) / 0.26);
+    return straight*0.65 + reach*0.35;
+  }
+  function thumbScore(pts){
+    var straight = clamp01((angleAt(pts[2], pts[3], pts[4]) - 100) / 70);
+    var reach = clamp01((dist(pts[4], pts[17]) / (dist(pts[3], pts[17]) || 1) - 0.95) / 0.3);
+    return straight*0.6 + reach*0.4;
+  }
+  /* target finger patterns: [thumb, index, middle, ring, pinky] */
+  var TEMPLATES = {
+    bao:  [1,    1, 1, 1, 1],
+    jian: [0.25, 1, 1, 0, 0],
+    beng: [0,    0, 0, 0, 0]
+  };
+  var FINGER_WEIGHTS = [0.7, 1, 1, 1, 0.9];
+  /* Always answers with the nearest gesture, so an approximate hand
+     still switches the picture; margin = how clearly it won. */
+  function classify(pts){
+    var scores = [
+      thumbScore(pts),
+      fingerScore(pts,5,6,8),
+      fingerScore(pts,9,10,12),
+      fingerScore(pts,13,14,16),
+      fingerScore(pts,17,18,20)
+    ];
+    var ranked = KEYS.map(function(g){
+      var err = 0;
+      for(var i=0;i<5;i++){
+        var d = scores[i] - TEMPLATES[g][i];
+        err += FINGER_WEIGHTS[i] * d * d;
+      }
+      return { gesture:g, err:err };
+    }).sort(function(a,b){ return a.err - b.err; });
+    return {
+      gesture: ranked[0].gesture,
+      margin: ranked[1].err - ranked[0].err,
+      fingers: {
+        thumb: scores[0] > 0.5, index: scores[1] > 0.5, middle: scores[2] > 0.5,
+        ring: scores[3] > 0.5, pinky: scores[4] > 0.5
+      }
+    };
+  }
+  function paintFingers(f){
+    document.querySelectorAll(".finger").forEach(function(el){
+      el.classList.toggle("up", !!(f && f[el.getAttribute("data-finger")]));
+    });
+  }
+
+  /* ================= camera / MediaPipe ================= */
+  var camReady=false, camStream=null, handsModel=null, modelLoading=null, sending=false;
+  var camStarting=false, pumpToken=0;
+  var video = $("videoPreview");
+  var MP_BASES = [
+    "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/",
+    "https://unpkg.com/@mediapipe/hands@0.4.1675469240/"
+  ];
+
+  function loadScript(src){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement("script");
+      var timer=setTimeout(function(){ reject(new Error("script timeout")); }, 20000);
+      s.src=src;
+      s.onload=function(){ clearTimeout(timer); resolve(); };
+      s.onerror=function(){ clearTimeout(timer); reject(new Error("script failed: "+src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function tryModelFrom(base){
+    return loadScript(base+"hands.js").then(function(){
+      if(typeof window.Hands !== "function") throw new Error("Hands missing");
+      var h = new window.Hands({ locateFile:function(file){ return base+file; } });
+      h.setOptions({
+        maxNumHands:1, modelComplexity:1,
+        minDetectionConfidence:0.6, minTrackingConfidence:0.5
+      });
+      h.onResults(onHandResults);
+      handsModel = h;
+      return h;
+    });
+  }
+  function ensureModel(){
+    if(handsModel) return Promise.resolve(handsModel);
+    if(modelLoading) return modelLoading;
+    var attempt = tryModelFrom(MP_BASES[0]).catch(function(){
+      return tryModelFrom(MP_BASES[1]);
+    });
+    /* clear the cached promise on failure so a retry really retries */
+    modelLoading = attempt.catch(function(err){ modelLoading=null; throw err; });
+    return modelLoading;
+  }
+  function syncDetectedUI(){
+    document.querySelectorAll("#pickRow button").forEach(function(b){
+      b.classList.toggle("detected",
+        mode==="camera" && !!shownGesture &&
+        b.getAttribute("data-gesture")===shownGesture);
+    });
+    if(mode==="camera" && phase!=="reveal" && phase!=="over"){
+      playerLabel.textContent = !shownGesture ? ""
+        : (phase==="countdown" ? "你準備出：" : "你出緊：") + NAMES[shownGesture];
+    }
+  }
+  function showGesture(g){
+    if(g === shownGesture) return;
+    shownGesture = g;
+    gestureChangedAt = performance.now();
+    syncDetectedUI();
+  }
+  function onHandResults(res){
+    var list = res && res.multiHandLandmarks;
+    if(list && list.length){
+      var raw = list[0].map(function(p){ return {x:1-p.x, y:p.y}; }); // mirror for selfie view
+      if(!livePts || performance.now()-handSeenAt > 700){
+        livePts = raw;
+      }else{
+        livePts = raw.map(function(p,i){
+          return { x: livePts[i].x + (p.x-livePts[i].x)*0.5,
+                   y: livePts[i].y + (p.y-livePts[i].y)*0.5 };
+        });
+      }
+      handSeenAt = performance.now();
+      var c = classify(livePts);
+      liveGesture = c.gesture; liveFingers = c.fingers;
+      paintFingers(c.fingers);
+      /* switch the picture to the nearest gesture: immediately when the
+         match is clear, otherwise after 2 agreeing frames so a hand in
+         transit does not make the image flicker */
+      if(c.gesture === shownGesture){
+        candidateGesture = null; candidateFrames = 0;
+      }else if(!shownGesture || c.margin > 0.22){
+        candidateGesture = null; candidateFrames = 0;
+        showGesture(c.gesture);
+      }else{
+        if(candidateGesture === c.gesture) candidateFrames++;
+        else { candidateGesture = c.gesture; candidateFrames = 1; }
+        if(candidateFrames >= 2){
+          candidateGesture = null; candidateFrames = 0;
+          showGesture(c.gesture);
+        }
+      }
+      if(sampling && shownGesture) samples.push({g:shownGesture, t:performance.now()});
+      if(mode==="camera" && phase==="idle" && shownGesture){
+        setStatus("你出緊「"+NAMES[shownGesture]+"」— 準備好就㩒大掣！", "on");
+      }
+    }else{
+      liveGesture = null; liveFingers = null;
+      candidateGesture = null; candidateFrames = 0;
+      paintFingers(null);
+      if(performance.now()-handSeenAt > 600 && shownGesture){
+        shownGesture = null;
+        syncDetectedUI();
+      }
+      if(mode==="camera" && phase==="idle" && camReady){
+        setStatus("搵緊你隻手… 將手放喺鏡頭前面", "warn");
+      }
+    }
+  }
+  function pumpFrames(token){
+    if(!camReady || !handsModel || token!==pumpToken) return;
+    if(video.readyState >= 2 && !sending){
+      sending = true;
+      handsModel.send({image:video}).then(function(){ sending=false; },
+                                         function(){ sending=false; });
+    }
+    requestAnimationFrame(function(){ pumpFrames(token); });
+  }
+
+  /* true when the embedding page/app has not delegated camera access to
+     this frame at all (common inside in-app browsers) */
+  function cameraBlockedByHost(){
+    try{
+      var pp = document.permissionsPolicy || document.featurePolicy;
+      if(pp && typeof pp.allowsFeature==="function") return !pp.allowsFeature("camera");
+    }catch(e){/* older browser: cannot tell */}
+    return false;
+  }
+  function showCamHelp(title, why, steps){
+    $("camHelpTitle").textContent = title;
+    $("camHelpWhy").textContent = why;
+    var list = $("camHelpSteps");
+    list.innerHTML = "";
+    steps.forEach(function(step){
+      var li=document.createElement("li"); li.textContent=step; list.appendChild(li);
+    });
+    $("camHelp").hidden = false;
+  }
+  function hideCamHelp(){ $("camHelp").hidden = true; }
+
+  function describeCamError(err){
+    var name = err && err.name;
+    if(name==="NotAllowedError" || name==="PermissionDeniedError"){
+      if(cameraBlockedByHost()){
+        return { title:"呢個開啟方式擋住咗鏡頭",
+          why:"你而家用緊嘅 app 內置瀏覽器冇將鏡頭權限俾呢一頁，所以就算㩒幾多次都開唔到，唔係你部機嘅問題。",
+          steps:[
+            "改用 Safari（iPhone）或者 Chrome（Android／電腦）直接開呢一頁，再㩒「開鏡頭玩」。",
+            "瀏覽器彈出詢問嗰陣揀「允許」。",
+            "唔想轉瀏覽器嘅話，㩒下面「改用㩒掣玩」一樣玩得。"
+          ]};
+      }
+      return { title:"未能取得鏡頭權限",
+        why:"瀏覽器未俾呢一頁用鏡頭，可能係頭先㩒咗「拒絕」，或者之前已經設定咗唔俾。",
+        steps:[
+          "㩒下面「再試開鏡頭」，彈出詢問嗰陣揀「允許」。",
+          "如果冇再彈出詢問：㩒網址列旁邊嘅相機／網站設定圖示，將「相機」改做「允許」，再㩒「再試開鏡頭」。",
+          "iPhone 用 Safari 嘅話：去「設定 > Safari > 相機」，揀「詢問」或者「允許」。",
+          "如果係喺 Muse、WhatsApp 或 Facebook app 入面開呢頁，內置瀏覽器可能擋住鏡頭，請改用 Safari／Chrome 開。"
+        ]};
+    }
+    if(name==="SecurityError" || !window.isSecureContext){
+      return { title:"呢個開啟方式唔俾用鏡頭",
+        why:"鏡頭只可以喺安全連線（https）同埋俾咗權限嘅瀏覽器入面開，app 內置瀏覽器好多時會擋住。",
+        steps:[
+          "改用 Safari（iPhone）或者 Chrome（Android／電腦）直接開呢一頁。",
+          "㩒「開鏡頭玩」，彈出詢問嗰陣揀「允許」。",
+          "唔想轉瀏覽器嘅話，㩒下面「改用㩒掣玩」一樣玩得。"
+        ]};
+    }
+    if(name==="NotFoundError" || name==="OverconstrainedError" || name==="DevicesNotFoundError"){
+      return { title:"搵唔到可用嘅鏡頭",
+        why:"呢部裝置好似冇鏡頭，或者鏡頭俾系統停用咗。",
+        steps:[
+          "檢查裝置有冇鏡頭，同埋有冇喺系統設定入面停用咗。",
+          "電腦嘅話，試吓插返好外置 webcam 再㩒「再試開鏡頭」。",
+          "或者㩒下面「改用㩒掣玩」照樣玩。"
+        ]};
+    }
+    if(name==="NotReadableError" || name==="TrackStartError" || name==="AbortError"){
+      return { title:"鏡頭俾其他程式用緊",
+        why:"鏡頭可能俾緊視像會議或者相機 app 佔用緊，所以呢頁開唔到。",
+        steps:[
+          "閂咗其他用緊鏡頭嘅 app（例如 Zoom、Teams、相機），再㩒「再試開鏡頭」。",
+          "仲係唔得嘅話，重新整理呢一頁再試。"
+        ]};
+    }
+    return { title:"開唔到鏡頭",
+      why:"開鏡頭嗰陣出咗問題" + (name ? "（"+name+"）" : "") + "。",
+      steps:[
+        "㩒下面「再試開鏡頭」，彈出詢問嗰陣揀「允許」。",
+        "如果係喺 app 入面開呢頁，改用 Safari／Chrome 開再試。",
+        "或者㩒下面「改用㩒掣玩」照樣玩。"
+      ]};
+  }
+
+  /* Ask for the camera first, on its own, so a slow/failed model download
+     can never look like a permission failure. Loosen constraints only for
+     errors that looser constraints can actually fix. */
+  function acquireStream(){
+    var tries = [
+      { video:{ facingMode:{ideal:"user"}, width:{ideal:640}, height:{ideal:480} }, audio:false },
+      { video:{ facingMode:{ideal:"user"} }, audio:false },
+      { video:true, audio:false }
+    ];
+    function attempt(i){
+      return navigator.mediaDevices.getUserMedia(tries[i]).catch(function(err){
+        var retryable = err && (err.name==="OverconstrainedError" ||
+                                err.name==="NotFoundError" ||
+                                err.name==="TypeError");
+        if(retryable && i+1 < tries.length) return attempt(i+1);
+        throw err;
+      });
+    }
+    return attempt(0);
+  }
+  function streamAlive(){
+    return !!(camStream && camStream.getVideoTracks().some(function(t){
+      return t.readyState==="live";
+    }));
+  }
+
+  function startCamera(){
+    if(camStarting || camReady) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      cameraFailed(describeCamError({name:"SecurityError"}));
+      return;
+    }
+    camStarting = true;
+    hideCamHelp();
+    startBtn.disabled = true;
+    setStatus(streamAlive() ? "載入緊手勢辨識模型…" : "等緊你俾鏡頭權限…", "warn");
+
+    var getStream = streamAlive() ? Promise.resolve(camStream) : acquireStream();
+    getStream.then(function(stream){
+      if(mode!=="camera"){ /* user switched away while the prompt was up */
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        throw { name:"AbortError", silent:true };
+      }
+      camStream = stream;
+      stream.getVideoTracks().forEach(function(track){
+        track.onended = function(){
+          if(camReady){
+            camReady=false; pumpToken++;
+            cameraFailed({ title:"鏡頭斷咗線",
+              why:"鏡頭畫面中斷咗，可能係俾其他程式攞走咗，或者裝置瞓咗。",
+              steps:["㩒下面「再試開鏡頭」重新開過。"] });
+          }
+        };
+      });
+      video.muted = true;
+      video.playsInline = true;
+      if(video.srcObject !== stream) video.srcObject = stream;
+      setStatus("鏡頭開咗，載入緊手勢辨識模型…", "warn");
+      var played = video.play();
+      if(played && played.catch) played.catch(function(){/* frames still arrive once playing */});
+      return ensureModel();
+    }).then(function(){
+      camStarting = false;
+      camReady = true;
+      hideCamHelp();
+      startBtn.disabled = false;
+      startBtn.textContent = "開始！3・2・1 出拳";
+      $("stopCamBtn").hidden = false;
+      $("previewBtn").hidden = false;
+      $("fingerPanel").classList.add("show");
+      setStatus("鏡頭開好啦！伸隻手入嚟，試吓做出包、剪、揼", "on");
+      pumpFrames(++pumpToken);
+    }).catch(function(err){
+      camStarting = false;
+      if(err && err.silent) return;
+      if(mode!=="camera") return;
+      if(streamAlive()){
+        /* permission was granted; only the model download failed.
+           Keep the stream so retrying needs no new permission prompt. */
+        cameraFailed({ title:"鏡頭開咗，但辨識模型載入唔到",
+          why:"你已經俾咗鏡頭權限，係手勢辨識模型下載唔到，可能係網絡唔穩定。",
+          steps:[
+            "檢查網絡連線，再㩒下面「再試開鏡頭」——唔使再俾過權限。",
+            "或者㩒下面「改用㩒掣玩」照樣玩。"
+          ]});
+      }else{
+        cameraFailed(describeCamError(err));
+      }
+    });
+  }
+  function cameraFailed(info){
+    camReady = false;
+    startBtn.disabled = false;
+    startBtn.textContent = "再試開鏡頭";
+    setStatus(info.title, "err");
+    setResult(info.title, "跟住下面嘅步驟處理，或者改用㩒掣模式照樣玩。");
+    showCamHelp(info.title, info.why, info.steps);
+  }
+  function stopCamera(){
+    pumpToken++;
+    if(camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream=null; }
+    video.srcObject = null;
+    camReady = false; livePts = null; liveGesture = null;
+    shownGesture = null; candidateGesture = null; candidateFrames = 0;
+    paintFingers(null);
+    syncDetectedUI();
+    hideCamHelp();
+    $("stopCamBtn").hidden = true;
+    $("previewBtn").hidden = true;
+    video.style.display = "none";
+    $("previewBtn").setAttribute("aria-pressed","false");
+  }
+
+  /* ================= mode switching ================= */
+  function setMode(next, silent){
+    mode = next;
+    $("modeCamera").setAttribute("aria-pressed", String(next==="camera"));
+    $("modeButton").setAttribute("aria-pressed", String(next==="button"));
+    $("privacyNote").hidden = next!=="camera";
+    document.querySelectorAll("#pickRow button").forEach(function(b){
+      b.disabled = next==="camera";
+    });
+    if(next==="button"){
+      stopCamera();
+      syncDetectedUI();
+      $("fingerPanel").classList.remove("show");
+      if(!silent) setStatus("㩒掣模式：揀一個手勢，再㩒開始倒數");
+      startBtn.textContent = "開始對決（3・2・1 出拳）";
+    }else{
+      startBtn.textContent = "開始！3・2・1 出拳";
+      if(!camReady) startCamera();
+      else setStatus("鏡頭模式：伸隻手入嚟，準備好就㩒大掣", "on");
+    }
+  }
+  $("modeCamera").addEventListener("click", function(){ if(!busy()) setMode("camera"); });
+  $("modeButton").addEventListener("click", function(){ if(!busy()) setMode("button"); });
+  $("retryCamBtn").addEventListener("click", function(){ if(!busy()) startCamera(); });
+  $("fallbackBtn").addEventListener("click", function(){ if(!busy()) setMode("button"); });
+  $("stopCamBtn").addEventListener("click", function(){ setMode("button"); });
+  $("previewBtn").addEventListener("click", function(){
+    var on = this.getAttribute("aria-pressed")!=="true";
+    this.setAttribute("aria-pressed", String(on));
+    video.style.display = on ? "block" : "none";
+  });
+
+  /* gesture pick (button mode) */
+  document.querySelectorAll("#pickRow button").forEach(function(b){
+    b.addEventListener("click", function(){
+      if(mode!=="button" || busy()) return;
+      selected = b.getAttribute("data-gesture");
+      playerPose = selected;
+      document.querySelectorAll("#pickRow button").forEach(function(x){
+        x.setAttribute("aria-pressed", String(x===b));
+      });
+      playerLabel.textContent = "你揀咗：" + NAMES[selected];
+      sndPick();
+      if(phase==="over") resetMatch(false);
+      setResult("你揀咗「"+NAMES[selected]+"」", "㩒「開始對決」，倒數 3、2、1 之後出拳，睇吓贏唔贏到波波！");
+    });
+  });
+  document.addEventListener("keydown", function(e){
+    if(mode!=="button") return;
+    var map = {"1":"bao","2":"jian","3":"beng"};
+    if(map[e.key]){
+      var btn = document.querySelector('#pickRow button[data-gesture="'+map[e.key]+'"]');
+      if(btn) btn.click();
+    }
+    if(e.key===" " || e.key==="Enter"){
+      if(document.activeElement===document.body){ e.preventDefault(); startBtn.click(); }
+    }
+  });
+
+  /* ================= round flow ================= */
+  function majority(arr){
+    if(!arr.length) return null;
+    var count={}, best=null, bestN=0;
+    arr.forEach(function(g){ count[g]=(count[g]||0)+1; if(count[g]>bestN){bestN=count[g];best=g;} });
+    return best;
+  }
+  function confettiBurst(big){
+    if(reduced) return;
+    var box=$("confetti"); box.innerHTML="";
+    var colors=["#ff6b6b","#ffc93c","#1fc8b4","#7c6cf0","#ff9ecb"];
+    var n = big ? 70 : 36;
+    for(var i=0;i<n;i++){
+      var el=document.createElement("i");
+      var size=7+Math.random()*8;
+      el.style.left=(Math.random()*100)+"%";
+      el.style.width=size+"px"; el.style.height=(size*0.55)+"px";
+      el.style.background=colors[i%colors.length];
+      el.style.borderRadius=Math.random()>0.5?"50%":"3px";
+      el.style.animationDuration=(1.5+Math.random()*1.4)+"s";
+      el.style.animationDelay=(Math.random()*0.35)+"s";
+      box.appendChild(el);
+    }
+    setTimeout(function(){ box.innerHTML=""; }, 3600);
+  }
+  function showBeat(text, kind){
+    beatEl.textContent=text;
+    beatEl.className = "beat" + (kind ? " "+kind : "");
+    beatEl.classList.remove("pop");
+    void beatEl.offsetWidth;
+    beatEl.classList.add("pop");
+  }
+
+  function startRound(){
+    if(busy()) return;
+    if(phase==="over"){ resetMatch(false); }
+    if(mode==="button" && !selected){
+      setResult("未揀手勢喎！","先㩒下面揀包、剪或者揼，再開始對決。","draw");
+      tone(330,0,0.18,"sine",0.14);
+      return;
+    }
+    if(mode==="camera" && !camReady){ startCamera(); return; }
+
+    cpuGesture = KEYS[Math.floor(Math.random()*3)];   // decided before reveal: fair
+    playerGesture = mode==="button" ? selected : null;
+    samples = []; sampling = false;
+    phase = "countdown";
+    countdownStart = performance.now();
+    robotPose = "beng";
+    robotSvg.setAttribute("data-mood","wow");
+    botLabel.textContent = "";
+    if(mode==="button") playerLabel.textContent = "";
+    syncDetectedUI();
+    startBtn.disabled = true;
+    startBtn.textContent = "3、2、1…";
+    setStatus("倒數緊：3、2、1，準備出拳！", "warn");
+    setResult("3、2、1…", mode==="camera"
+      ? "跟住倒數一齊搖拳頭，聽到「出拳」即刻定住手勢！"
+      : "跟住倒數一齊搖拳頭，準備出拳啦！");
+
+    /* countdown 3-2-1 (one fist pump per number), then 出拳 */
+    ["3","2","1"].forEach(function(word,i){
+      setTimeout(function(){
+        showBeat(word, "count");
+        sndBeat(523 + i*66, false);
+      }, i*650);
+    });
+    setTimeout(function(){
+      showBeat("出拳！");
+      sndBeat(880, true);
+      if(mode==="camera"){
+        /* throw window: the player throws on the cue, so sample the
+           gesture for a short moment after 出拳, then reveal both.
+           The robot's hand stays hidden meanwhile, so nobody can
+           react to it and change their throw. */
+        phase = "throw";
+        samples = []; sampling = true;
+        syncDetectedUI();
+        startBtn.textContent = "出拳！";
+        setStatus("出拳！定住你嘅手勢", "warn");
+        setResult("出拳！", "定住你嘅手勢，唔好郁！");
+        setTimeout(reveal, 520);
+      }else{
+        reveal();
+      }
+    }, 1950);
+  }
+
+  function reveal(){
+    sampling = false;
+    if(mode==="camera"){
+      /* judge the throw on the most recent part of the throw window,
+         so a fist still shaking at the cue does not outvote the
+         gesture the player actually threw */
+      var now = performance.now();
+      var recent = samples.filter(function(x){ return x.t > now-340; });
+      playerGesture = majority(recent.map(function(x){ return x.g; }))
+                   || majority(samples.map(function(x){ return x.g; }))
+                   || shownGesture || liveGesture;
+      if(!playerGesture){
+        phase = "idle";
+        robotPose = "beng";
+        robotSvg.setAttribute("data-mood","happy");
+        startBtn.disabled = false;
+        startBtn.textContent = "再試一次（3・2・1 出拳）";
+        setStatus("出拳嗰陣睇唔清楚你隻手", "warn");
+        setResult("哎呀，睇唔清楚你出咩！",
+          "將隻手放遠少少、成隻手入晒畫面，光線光啲會準好多。呢局唔計分，再試一次啦。","draw");
+        sndDraw();
+        return;
+      }
+    }
+
+    phase = "reveal";
+    revealAt = performance.now();
+    if(mode==="camera") showGesture(playerGesture);
+    robotPose = cpuGesture;
+    playerLabel.textContent = "你出：" + NAMES[playerGesture];
+    botLabel.textContent = "波波出：" + NAMES[cpuGesture];
+
+    var outcome = playerGesture===cpuGesture ? "draw"
+                : BEATS[playerGesture]===cpuGesture ? "win" : "lose";
+    if(outcome==="win") scoreYou++;
+    if(outcome==="lose") scoreBot++;
+
+    var chip=document.createElement("span");
+    chip.textContent = "第"+round+"局 你"+NAMES[playerGesture]+" vs 波波"+NAMES[cpuGesture]+
+      (outcome==="win"?" · 你贏":outcome==="lose"?" · 波波贏":" · 打和");
+    $("history").appendChild(chip);
+
+    var matchOver = scoreYou>=2 || scoreBot>=2;
+    if(outcome==="win"){
+      robotSvg.setAttribute("data-mood","sad");
+      setResult("你贏咗呢局！", NAMES[playerGesture]+"贏"+NAMES[cpuGesture]+"，攞到一粒星星！","win");
+      sndWin(); confettiBurst(matchOver);
+    }else if(outcome==="lose"){
+      robotSvg.setAttribute("data-mood","happy");
+      setResult("波波贏咗呢局！", NAMES[cpuGesture]+"贏"+NAMES[playerGesture]+"，唔緊要，下一局追返！","lose");
+      sndLose();
+    }else{
+      robotSvg.setAttribute("data-mood","wow");
+      setResult("打和！", "大家都出「"+NAMES[playerGesture]+"」，呢局唔計分，再嚟過！","draw");
+      sndDraw();
+    }
+
+    if(matchOver){
+      phase = "over";
+      var youWon = scoreYou>=2;
+      setTimeout(function(){
+        setResult(youWon ? "恭喜你，贏咗成場比賽！" : "波波贏咗成場比賽！",
+          youWon ? "你係包剪揼小冠軍！㩒下面粒掣可以再玩一場。" : "波波好開心呀！㩒下面粒掣再挑戰過佢啦。",
+          youWon ? "win" : "lose");
+        if(youWon){ sndWin(); confettiBurst(true); }
+      }, 900);
+      startBtn.textContent = "再玩一場";
+    }else{
+      if(outcome!=="draw") round++;
+      startBtn.textContent = "下一局（3・2・1 出拳）";
+    }
+    paintScore();
+    startBtn.disabled = false;
+    if(mode==="camera") setStatus("偵測到你出緊「"+NAMES[playerGesture]+"」", "on");
+    else setStatus(matchOver ? "比賽完結！" : "出拳完成！準備下一局", "on");
+  }
+
+  function resetMatch(announce){
+    scoreYou=0; scoreBot=0; round=1;
+    phase="idle"; playerGesture=null; cpuGesture=null;
+    robotPose="beng";
+    robotSvg.setAttribute("data-mood","happy");
+    playerLabel.textContent = selected && mode==="button" ? "你揀咗："+NAMES[selected] : "";
+    botLabel.textContent="";
+    $("history").innerHTML="";
+    paintScore();
+    startBtn.disabled=false;
+    startBtn.textContent = mode==="camera" ? "開始！3・2・1 出拳" : "開始對決（3・2・1 出拳）";
+    if(announce!==false) setResult("新一場開始！","先攞到兩粒星星嗰個就贏，加油！");
+  }
+  startBtn.addEventListener("click", startRound);
+  $("resetBtn").addEventListener("click", function(){ if(!busy()) resetMatch(true); });
+  $("soundBtn").addEventListener("click", function(){
+    soundOn = !soundOn;
+    this.setAttribute("aria-pressed", String(soundOn));
+    this.querySelector("span").textContent = soundOn ? "音效開" : "音效關";
+    if(soundOn) sndPick();
+  });
+
+  paintScore();
+})();
+</script>
+</body>
+</html>
